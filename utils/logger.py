@@ -1,3 +1,7 @@
+# Creates shared shopnest logger at INFO level, adds a stream handler with timestamp,
+# level, name and message if no handler exists. User and OTP repositories and OTP service
+# use it; product repository uses its own module logger. No local functions.
+
 import logging
 
 
