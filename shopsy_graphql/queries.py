@@ -1,3 +1,6 @@
+# GraphQL read resolvers. Category is public; all product resolvers require authenticated
+# context. Converts SQL tuples to Strawberry types.
+
 import strawberry
 from strawberry.types import Info
 
@@ -11,7 +14,10 @@ from services.product_service import (
     get_products_by_subcategory,
     search_products,
     get_products_sorted,
-    get_product_listing
+    get_product_listing,
+    get_fabrics,
+    get_designs,
+    get_colours
 )
 
 from shopsy_graphql.types import (
@@ -19,7 +25,10 @@ from shopsy_graphql.types import (
     ProductType,
     ProductSort,
     ProductSortField,
-    SortOrder
+    SortOrder,
+    FabricType,
+    DesignType,
+    ColourType
 )
 
 
@@ -27,6 +36,8 @@ from shopsy_graphql.types import (
 @strawberry.type
 class Query:
 
+    # Call services.product_service.get_categories without an authentication guard. Return
+    # [] on failure or map each row to CategoryType.
     @strawberry.field
     def categories(self) -> list[CategoryType]:
 
@@ -44,6 +55,10 @@ class Query:
             for row in result["data"]
         ]
 
+    # Call auth.context.require_authenticated_user, validate page>=1, page size 1..100,
+    # nonblank search up to 100 characters and positive optional IDs. Forward filters,
+    # sort and pagination to product_service.get_product_listing. Raise on failure; map
+    # each five-column row to ProductType.
     @strawberry.field
     def products(
         self,
@@ -107,6 +122,8 @@ class Query:
             for row in result["data"]
 ]
    
+    # Require authentication and call product_service.get_product_by_id. Return None on
+    # failure or missing row, otherwise construct ProductType.
     @strawberry.field
     def product(self, info: Info,product_id: int) -> ProductType | None:
         
@@ -130,6 +147,8 @@ class Query:
             stock_quantity=row[4]
         )    
    
+    # Require authentication, call product_service.get_products_by_category with category
+    # ID, return [] on failure or map rows to ProductType.
     @strawberry.field
     def products_by_category(self,info: Info, category_id: int) -> list[ProductType]:
         require_authenticated_user(info)
@@ -149,6 +168,8 @@ class Query:
             )
             for row in result["data"]
         ]     
+    # Require authentication, call product_service.get_products_by_subcategory with
+    # subcategory ID, return [] on failure or map rows to ProductType.
     @strawberry.field
     def products_by_subcategory(
         self,
@@ -172,6 +193,9 @@ class Query:
             )
             for row in result["data"]
         ]       
+    # Require authentication, pass keyword to product_service.search_products, return []
+    # on failure or map rows to ProductType. Unlike products, this resolver does not
+    # validate keyword length.
     @strawberry.field
     def search_products(
         self,
@@ -195,6 +219,9 @@ class Query:
             )
             for row in result["data"]
         ]        
+    # Require authentication, pass ProductSort.value to
+    # product_service.get_products_sorted, return [] on failure or map rows to
+    # ProductType.
     @strawberry.field
     def products_sorted(
         self,
@@ -217,4 +244,59 @@ class Query:
                 stock_quantity=row[4]
             )
             for row in result["data"]
-        ]        
+        ]   
+        
+        # ==========================================
+    # PRODUCT MASTER DATA QUERIES
+    # ==========================================
+
+    @strawberry.field
+    def get_fabrics(self) -> list[FabricType]:
+
+        result = get_fabrics()
+
+        if not result["succeed"]:
+            raise Exception("Unable to fetch fabrics")
+
+        return [
+            FabricType(
+                fabric_id=row[0],
+                fabric_name=row[1]
+            )
+            for row in result["data"]
+        ]
+
+
+    @strawberry.field
+    def get_designs(self) -> list[DesignType]:
+
+        result = get_designs()
+
+        if not result["succeed"]:
+            raise Exception("Unable to fetch designs")
+
+        return [
+            DesignType(
+                design_id=row[0],
+                design_name=row[1]
+            )
+            for row in result["data"]
+        ]
+
+
+    @strawberry.field
+    def get_colours(self) -> list[ColourType]:
+
+        result = get_colours()
+
+        if not result["succeed"]:
+            raise Exception("Unable to fetch colours")
+
+        return [
+            ColourType(
+                colour_id=row[0],
+                colour_name=row[1],
+                hex_code=row[2]
+            )
+            for row in result["data"]
+        ]         
